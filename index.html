@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wellness">
+<meta name="theme-color" content="#378ADD">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Wellness Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F8F7F4;
+    --surface: #FFFFFF;
+    --surface2: #F1EFE8;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1A1A18;
+    --text2: #6B6A65;
+    --text3: #A8A7A2;
+    --blue: #378ADD;
+    --blue-bg: #E6F1FB;
+    --blue-text: #185FA5;
+    --green: #639922;
+    --green-bg: #EAF3DE;
+    --green-text: #3B6D11;
+    --red: #E24B4A;
+    --red-bg: #FCEBEB;
+    --red-text: #A32D2D;
+    --amber: #BA7517;
+    --teal: #1D9E75;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .app {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+
+  .app-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+  }
+
+  .app-title {
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -0.3px;
+  }
+
+  .app-subtitle {
+    font-size: 12px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    background: var(--surface2);
+    border-radius: var(--radius);
+    padding: 3px;
+    margin-bottom: 1.75rem;
+    width: fit-content;
+  }
+
+  .tab {
+    padding: 7px 18px;
+    font-size: 13px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--text2);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+    font-weight: 400;
+  }
+
+  .tab.active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 500;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* WEEK NAV */
+  .week-nav {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+
+  .week-nav button {
+    width: 32px; height: 32px;
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 15px;
+    color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.1s;
+  }
+
+  .week-nav button:hover { background: var(--surface2); }
+
+  .week-label {
+    font-size: 13px;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    flex: 1;
+  }
+
+  /* DAY GRID */
+  .day-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 1.5rem;
+  }
+
+  .day-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 10px 4px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    transition: border-color 0.15s, box-shadow 0.15s;
+    text-align: center;
+  }
+
+  .day-card:hover { border-color: var(--border2); }
+
+  .day-card.selected {
+    border-color: var(--blue);
+    background: var(--blue-bg);
+  }
+
+  .day-name {
+    font-size: 10px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+
+  .day-card.selected .day-name { color: var(--blue-text); }
+
+  .day-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--border2);
+    margin: 0 auto 6px;
+    transition: background 0.2s;
+  }
+
+  .day-dot.surplus { background: var(--red); }
+  .day-dot.deficit { background: var(--blue); }
+  .day-dot.ok { background: var(--green); }
+
+  .day-num {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ENTRY FORM */
+  .entry-form {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .form-day-title {
+    font-size: 15px;
+    font-weight: 500;
+    margin-bottom: 1.25rem;
+  }
+
+  .form-section-label {
+    font-size: 11px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 10px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .form-row {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .form-row.two { grid-template-columns: 1fr 1fr; }
+  .form-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .form-row.five { grid-template-columns: 1fr 1fr 1fr 1fr 1fr; }
+
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+
+  .form-group label {
+    font-size: 11px;
+    color: var(--text2);
+  }
+
+  .form-group input {
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+
+  .form-group input:focus {
+    outline: none;
+    border-color: var(--blue);
+    background: var(--surface);
+  }
+
+  .form-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 14px 0 12px;
+  }
+
+  .save-btn {
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: var(--radius);
+    padding: 10px 20px;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 6px;
+    font-weight: 500;
+    transition: opacity 0.15s;
+  }
+
+  .save-btn:hover { opacity: 0.8; }
+
+  /* DAY METRICS */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 1.5rem;
+  }
+
+  .metric-card {
+    background: var(--surface2);
+    border-radius: var(--radius);
+    padding: 12px 10px;
+  }
+
+  .metric-label {
+    font-size: 10px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 5px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .metric-val {
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    line-height: 1.1;
+  }
+
+  .metric-val.surplus { color: var(--red); }
+  .metric-val.deficit { color: var(--blue); }
+  .metric-val.ok { color: var(--green); }
+  .metric-unit { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* WEEK VIEW */
+  .weekly-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .weekly-box-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text2);
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .weekly-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 12px;
+  }
+
+  .kpi { text-align: center; }
+
+  .kpi-val {
+    font-size: 28px;
+    font-weight: 500;
+    font-family: 'DM Mono', monospace;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .kpi-val.surplus { color: var(--red); }
+  .kpi-val.deficit { color: var(--blue); }
+
+  .kpi-label {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 5px;
+  }
+
+  .section-label {
+    font-size: 11px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .chart-wrap { position: relative; width: 100%; height: 200px; margin-bottom: 1.5rem; }
+
+  .chart-legend {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* TABLE */
+  .summary-table {
+    width: 100%;
+    font-size: 13px;
+    border-collapse: collapse;
+    margin-bottom: 1.5rem;
+  }
+
+  .summary-table th {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text3);
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .summary-table td {
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+  }
+
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .badge.surplus { background: var(--red-bg); color: var(--red-text); }
+  .badge.deficit { background: var(--blue-bg); color: var(--blue-text); }
+  .badge.ok { background: var(--green-bg); color: var(--green-text); }
+  .badge.empty { background: var(--surface2); color: var(--text3); }
+
+  /* HISTORIQUE */
+  .histo-week {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+    margin-bottom: 8px;
+  }
+
+  .histo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .histo-title {
+    font-size: 13px;
+    font-weight: 500;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .histo-stats {
+    display: flex;
+    gap: 20px;
+    font-size: 12px;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .histo-stats strong { color: var(--text); }
+
+  .empty-state {
+    background: var(--surface2);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    font-size: 13px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* EXPORT/IMPORT */
+  .actions-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 1.5rem;
+  }
+
+  .action-btn {
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text2);
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+  }
+
+  .action-btn:hover { background: var(--surface2); color: var(--text); }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text);
+    color: var(--bg);
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 600px) {
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .form-row.three { grid-template-columns: 1fr 1fr; }
+    .form-row.five { grid-template-columns: repeat(3, 1fr); }
+    .weekly-kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="app-header">
+    <div class="app-title">Wellness Tracker</div>
+    <div class="app-subtitle">Yazio · Garmin</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('saisie', this)">Saisie</button>
+    <button class="tab" onclick="showTab('semaine', this)">Semaine</button>
+    <button class="tab" onclick="showTab('historique', this)">Historique</button>
+  </div>
+
+  <!-- SAISIE -->
+  <div id="tab-saisie" class="panel active">
+    <div class="week-nav">
+      <button onclick="changeWeek(-1)">&#8592;</button>
+      <span class="week-label" id="week-label-saisie"></span>
+      <button onclick="changeWeek(1)">&#8594;</button>
+    </div>
+
+    <div class="day-grid" id="day-grid"></div>
+
+    <div class="entry-form">
+      <div class="form-day-title" id="entry-day-label">Sélectionne un jour</div>
+
+      <div class="form-section-label">Yazio — Nutrition</div>
+      <div class="form-row two">
+        <div class="form-group">
+          <label>Calories consommées (kcal)</label>
+          <input type="number" id="in-kcal" placeholder="1850" min="0" max="9999">
+        </div>
+        <div class="form-group">
+          <label>Protéines (g)</label>
+          <input type="number" id="in-prot" placeholder="130" min="0" max="999">
+        </div>
+      </div>
+      <div class="form-row three">
+        <div class="form-group">
+          <label>Lipides (g)</label>
+          <input type="number" id="in-lip" placeholder="65" min="0" max="999">
+        </div>
+        <div class="form-group">
+          <label>Glucides (g)</label>
+          <input type="number" id="in-gluc" placeholder="200" min="0" max="999">
+        </div>
+        <div class="form-group">
+          <label>Fibres (g)</label>
+          <input type="number" id="in-fibre" placeholder="28" min="0" max="999">
+        </div>
+      </div>
+
+      <hr class="form-divider">
+      <div class="form-section-label">Garmin — Dépenses</div>
+      <div class="form-row two">
+        <div class="form-group">
+          <label>Calories dépensées total (kcal)</label>
+          <input type="number" id="in-out" placeholder="2300" min="0" max="9999">
+        </div>
+        <div class="form-group">
+          <label>dont sport / activité (kcal)</label>
+          <input type="number" id="in-sport" placeholder="420" min="0" max="9999">
+        </div>
+      </div>
+
+      <button class="save-btn" onclick="saveDay()">Enregistrer</button>
+    </div>
+
+    <div class="metrics-grid" id="day-metrics" style="display:none;">
+      <div class="metric-card">
+        <div class="metric-label">Bilan calorique</div>
+        <div class="metric-val" id="m-bilan">—</div>
+        <div class="metric-unit">kcal</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Protéines</div>
+        <div class="metric-val" id="m-prot">—</div>
+        <div class="metric-unit">g / jour</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Fibres</div>
+        <div class="metric-val" id="m-fibre">—</div>
+        <div class="metric-unit">g / jour</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Macros P/L/G</div>
+        <div class="metric-val" id="m-macros" style="font-size:13px; line-height:1.4;">—</div>
+        <div class="metric-unit">% des kcal</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEMAINE -->
+  <div id="tab-semaine" class="panel">
+    <div class="week-nav">
+      <button onclick="changeWeek(-1)">&#8592;</button>
+      <span class="week-label" id="week-label-semaine"></span>
+      <button onclick="changeWeek(1)">&#8594;</button>
+    </div>
+
+    <div class="weekly-box">
+      <div class="weekly-box-title">Récapitulatif</div>
+      <div class="weekly-kpis" id="weekly-kpis"></div>
+    </div>
+
+    <div class="section-label">Bilan calorique par jour</div>
+    <div class="chart-wrap"><canvas id="chart-bilan"></canvas></div>
+
+    <div class="section-label">Protéines & fibres par jour</div>
+    <div class="chart-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#378ADD;"></div>Protéines (g)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1D9E75;"></div>Fibres (g)</div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart-macros"></canvas></div>
+
+    <div class="section-label">Détail journalier</div>
+    <table class="summary-table" id="week-table"></table>
+
+    <div class="actions-bar" style="margin-top: 0.5rem;">
+      <button class="action-btn" onclick="exportWeekExcel()">&#8595; Export Excel</button>
+      <button class="action-btn" onclick="exportWeekPDF()">&#8595; Export PDF</button>
+    </div>
+  </div>
+
+  <!-- HISTORIQUE -->
+  <div id="tab-historique" class="panel">
+    <div class="actions-bar">
+      <button class="action-btn" onclick="exportData()">Exporter les données (JSON)</button>
+      <button class="action-btn" onclick="document.getElementById('import-input').click()">Importer</button>
+      <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+    <div id="historique-content"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+let currentWeekOffset = 0;
+let selectedDayIndex = null;
+let charts = {};
+let data = {};
+
+try { data = JSON.parse(localStorage.getItem('wellness_tracker_v1') || '{}'); } catch(e) { data = {}; }
+
+function saveData() {
+  try { localStorage.setItem('wellness_tracker_v1', JSON.stringify(data)); } catch(e) {}
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function getMonday(offset) {
+  const now = new Date();
+  const day = now.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diff + offset * 7);
+  monday.setHours(0,0,0,0);
+  return monday;
+}
+
+function dayKey(weekStart, dayIdx) {
+  const d = new Date(weekStart.getTime() + dayIdx * 86400000);
+  return d.toISOString().slice(0,10);
+}
+
+function fmtWeek(offset) {
+  const m = getMonday(offset);
+  const s = new Date(m); s.setDate(m.getDate() + 6);
+  const fmt = d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+  return `${fmt(m)} → ${fmt(s)}`;
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'semaine') renderWeekView();
+  if (name === 'historique') renderHistorique();
+}
+
+function changeWeek(dir) {
+  currentWeekOffset += dir;
+  selectedDayIndex = null;
+  renderSaisie();
+  renderWeekLabel('week-label-semaine');
+  const semaineActive = document.getElementById('tab-semaine').classList.contains('active');
+  if (semaineActive) renderWeekView();
+}
+
+function renderWeekLabel(id) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = fmtWeek(currentWeekOffset);
+}
+
+function renderSaisie() {
+  renderWeekLabel('week-label-saisie');
+  const grid = document.getElementById('day-grid');
+  const wStart = getMonday(currentWeekOffset);
+  grid.innerHTML = '';
+  DAYS.forEach((d, i) => {
+    const dk = dayKey(wStart, i);
+    const entry = data[dk];
+    let dotClass = '';
+    if (entry && entry.kcalIn) {
+      const b = entry.bilan || 0;
+      dotClass = b > 100 ? 'surplus' : b < -100 ? 'deficit' : 'ok';
+    }
+    const dayNum = new Date(wStart.getTime() + i * 86400000).getDate();
+    const card = document.createElement('div');
+    card.className = 'day-card' + (selectedDayIndex === i ? ' selected' : '');
+    card.innerHTML = `<div class="day-name">${d}</div><div class="day-dot ${dotClass}"></div><div class="day-num">${dayNum}</div>`;
+    card.onclick = () => selectDay(i);
+    grid.appendChild(card);
+  });
+  if (selectedDayIndex !== null) loadDayForm(selectedDayIndex);
+}
+
+function selectDay(i) {
+  selectedDayIndex = i;
+  renderSaisie();
+}
+
+function loadDayForm(i) {
+  const wStart = getMonday(currentWeekOffset);
+  const dk = dayKey(wStart, i);
+  const d = new Date(wStart.getTime() + i * 86400000);
+  const fmt = `${DAYS[i]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+  document.getElementById('entry-day-label').textContent = fmt;
+  const entry = data[dk] || {};
+  document.getElementById('in-kcal').value = entry.kcalIn || '';
+  document.getElementById('in-prot').value = entry.prot || '';
+  document.getElementById('in-lip').value = entry.lip || '';
+  document.getElementById('in-gluc').value = entry.gluc || '';
+  document.getElementById('in-fibre').value = entry.fibre || '';
+  document.getElementById('in-out').value = entry.kcalOut || '';
+  document.getElementById('in-sport').value = entry.sport || '';
+  updateDayMetrics(entry);
+}
+
+function macroPercents(p, l, g) {
+  const tot = p*4 + l*9 + g*4;
+  if (!tot) return '—';
+  return `P ${Math.round(p*4/tot*100)}%\nL ${Math.round(l*9/tot*100)}%\nG ${Math.round(g*4/tot*100)}%`;
+}
+
+function macroPercentsInline(p, l, g) {
+  const tot = p*4 + l*9 + g*4;
+  if (!tot) return '—';
+  return `${Math.round(p*4/tot*100)}/${Math.round(l*9/tot*100)}/${Math.round(g*4/tot*100)}`;
+}
+
+function updateDayMetrics(entry) {
+  const box = document.getElementById('day-metrics');
+  if (!entry || !entry.kcalIn) { box.style.display = 'none'; return; }
+  box.style.display = 'grid';
+  const bilan = entry.bilan || 0;
+  const bilanEl = document.getElementById('m-bilan');
+  bilanEl.textContent = (bilan > 0 ? '+' : '') + bilan;
+  bilanEl.className = 'metric-val ' + (bilan > 100 ? 'surplus' : bilan < -100 ? 'deficit' : 'ok');
+  document.getElementById('m-prot').textContent = entry.prot || '—';
+  document.getElementById('m-fibre').textContent = entry.fibre || '—';
+  const macroEl = document.getElementById('m-macros');
+  macroEl.style.whiteSpace = 'pre-line';
+  macroEl.textContent = macroPercents(entry.prot||0, entry.lip||0, entry.gluc||0);
+}
+
+function saveDay() {
+  if (selectedDayIndex === null) { showToast('Sélectionne un jour d\'abord.'); return; }
+  const kcalIn = parseInt(document.getElementById('in-kcal').value) || 0;
+  const prot = parseInt(document.getElementById('in-prot').value) || 0;
+  const lip = parseInt(document.getElementById('in-lip').value) || 0;
+  const gluc = parseInt(document.getElementById('in-gluc').value) || 0;
+  const fibre = parseInt(document.getElementById('in-fibre').value) || 0;
+  const kcalOut = parseInt(document.getElementById('in-out').value) || 0;
+  const sport = parseInt(document.getElementById('in-sport').value) || 0;
+  if (!kcalIn && !kcalOut) { showToast('Saisis au moins une valeur.'); return; }
+  const bilan = kcalIn - kcalOut;
+  const wStart = getMonday(currentWeekOffset);
+  const dk = dayKey(wStart, selectedDayIndex);
+  data[dk] = { kcalIn, prot, lip, gluc, fibre, kcalOut, sport, bilan };
+  saveData();
+  renderSaisie();
+  updateDayMetrics(data[dk]);
+  showToast('Enregistré ✓');
+}
+
+function getWeekEntries(offset) {
+  const wStart = getMonday(offset);
+  return DAYS.map((_, i) => data[dayKey(wStart, i)] || null);
+}
+
+function avg(arr, key) {
+  const vals = arr.filter(e => e && (e[key] || e[key] === 0) && e.kcalIn);
+  if (!vals.length) return null;
+  return Math.round(vals.reduce((s, e) => s + (e[key] || 0), 0) / vals.length);
+}
+
+function renderWeekView() {
+  renderWeekLabel('week-label-semaine');
+  const entries = getWeekEntries(currentWeekOffset);
+  const wStart = getMonday(currentWeekOffset);
+  const filled = entries.filter(e => e && e.kcalIn);
+
+  const avgProt = avg(entries, 'prot');
+  const avgLip = avg(entries, 'lip');
+  const avgGluc = avg(entries, 'gluc');
+  const avgFibre = avg(entries, 'fibre');
+  const totalBilan = filled.reduce((s, e) => s + (e.bilan || 0), 0);
+
+  let avgProtPct = '—';
+  if (avgProt !== null && avgLip !== null && avgGluc !== null) {
+    const tot = avgProt*4 + avgLip*9 + avgGluc*4;
+    if (tot > 0) avgProtPct = Math.round(avgProt*4/tot*100) + '%';
+  }
+
+  const kpisEl = document.getElementById('weekly-kpis');
+  const bilanClass = filled.length ? (totalBilan > 0 ? 'surplus' : totalBilan < 0 ? 'deficit' : '') : '';
+  kpisEl.innerHTML = `
+    <div class="kpi">
+      <div class="kpi-val ${bilanClass}">${filled.length ? (totalBilan > 0 ? '+' : '') + totalBilan : '—'}</div>
+      <div class="kpi-label">Bilan calorique semaine (kcal)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">${avgProt !== null ? avgProt : '—'}</div>
+      <div class="kpi-label">Protéines moy./jour (g)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">${avgProtPct}</div>
+      <div class="kpi-label">Protéines moy./jour (% kcal)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">${avgFibre !== null ? avgFibre : '—'}</div>
+      <div class="kpi-label">Fibres moy./jour (g)</div>
+    </div>
+  `;
+
+  const bilanData = entries.map(e => e && e.kcalIn ? e.bilan : null);
+  const bgColors = bilanData.map(v => v === null ? '#D3D1C7' : v > 100 ? '#E24B4A' : v < -100 ? '#378ADD' : '#639922');
+
+  if (charts.bilan) charts.bilan.destroy();
+  charts.bilan = new Chart(document.getElementById('chart-bilan'), {
+    type: 'bar',
+    data: {
+      labels: DAYS.map((d, i) => {
+        const day = new Date(wStart.getTime() + i*86400000).getDate();
+        return `${d} ${day}`;
+      }),
+      datasets: [{ label: 'Bilan (kcal)', data: bilanData, backgroundColor: bgColors, borderRadius: 5 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { size: 11, family: 'DM Mono' }, color: '#A8A7A2' } },
+        x: { grid: { display: false }, ticks: { font: { size: 11, family: 'DM Mono' }, color: '#A8A7A2' } }
+      }
+    }
+  });
+
+  if (charts.macros) charts.macros.destroy();
+  charts.macros = new Chart(document.getElementById('chart-macros'), {
+    type: 'bar',
+    data: {
+      labels: DAYS.map((d, i) => {
+        const day = new Date(wStart.getTime() + i*86400000).getDate();
+        return `${d} ${day}`;
+      }),
+      datasets: [
+        { label: 'Protéines (g)', data: entries.map(e => e && e.kcalIn ? e.prot : null), backgroundColor: '#378ADD', borderRadius: 5 },
+        { label: 'Fibres (g)', data: entries.map(e => e && e.kcalIn ? e.fibre : null), backgroundColor: '#1D9E75', borderRadius: 5 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { size: 11, family: 'DM Mono' }, color: '#A8A7A2' } },
+        x: { grid: { display: false }, ticks: { font: { size: 11, family: 'DM Mono' }, color: '#A8A7A2' } }
+      }
+    }
+  });
+
+  const table = document.getElementById('week-table');
+  table.innerHTML = `<tr>
+    <th>Jour</th><th>Consommé</th><th>Dépensé</th><th>Bilan</th><th>Prot.</th><th>Fibres</th><th>P/L/G %</th>
+  </tr>`;
+  entries.forEach((e, i) => {
+    const d = new Date(wStart.getTime() + i*86400000);
+    const label = `${DAYS[i]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
+    if (!e || !e.kcalIn) {
+      table.innerHTML += `<tr><td>${label}</td><td colspan="6" style="color:#A8A7A2;">—</td></tr>`;
+      return;
+    }
+    const b = e.bilan;
+    const bc = b > 100 ? 'surplus' : b < -100 ? 'deficit' : 'ok';
+    table.innerHTML += `<tr>
+      <td>${label}</td>
+      <td>${e.kcalIn}</td>
+      <td>${e.kcalOut}</td>
+      <td><span class="badge ${bc}">${b > 0 ? '+' : ''}${b}</span></td>
+      <td>${e.prot}g</td>
+      <td>${e.fibre}g</td>
+      <td>${macroPercentsInline(e.prot||0,e.lip||0,e.gluc||0)}</td>
+    </tr>`;
+  });
+}
+
+function renderHistorique() {
+  const container = document.getElementById('historique-content');
+  const allKeys = Object.keys(data).filter(k => data[k] && data[k].kcalIn).sort().reverse();
+  if (!allKeys.length) {
+    container.innerHTML = '<div class="empty-state">Aucune donnée enregistrée.</div>';
+    return;
+  }
+
+  const weeks = {};
+  allKeys.forEach(dk => {
+    const d = new Date(dk);
+    const day = d.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    const mon = new Date(d); mon.setDate(d.getDate() + diff);
+    const wk = mon.getFullYear() + '-' + String(mon.getMonth()+1).padStart(2,'0') + '-' + String(mon.getDate()).padStart(2,'0');
+    if (!weeks[wk]) weeks[wk] = { mon, entries: [] };
+    weeks[wk].entries.push(data[dk]);
+  });
+
+  let html = '';
+  Object.keys(weeks).sort().reverse().forEach(wk => {
+    const { mon, entries } = weeks[wk];
+    const sun = new Date(mon); sun.setDate(mon.getDate()+6);
+    const fmt = d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
+    const totalBilan = entries.reduce((s,e) => s+(e.bilan||0), 0);
+    const avgProt = Math.round(entries.reduce((s,e) => s+(e.prot||0),0)/entries.length);
+    const avgFibre = Math.round(entries.reduce((s,e) => s+(e.fibre||0),0)/entries.length);
+    const bc = totalBilan > 100 ? 'surplus' : totalBilan < -100 ? 'deficit' : 'ok';
+    html += `<div class="histo-week">
+      <div class="histo-header">
+        <div class="histo-title">${fmt(mon)} → ${fmt(sun)}</div>
+        <span class="badge ${bc}">${totalBilan > 0 ? '+' : ''}${totalBilan} kcal</span>
+      </div>
+      <div class="histo-stats">
+        <span>Prot. moy. <strong>${avgProt}g</strong></span>
+        <span>Fibres moy. <strong>${avgFibre}g</strong></span>
+        <span><strong>${entries.length}</strong>/7 jours</span>
+      </div>
+    </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `wellness_tracker_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Export téléchargé ✓');
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      data = { ...data, ...imported };
+      saveData();
+      renderSaisie();
+      showToast('Import réussi ✓');
+    } catch(err) {
+      showToast('Fichier invalide.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+
+function getWeekExportData(offset) {
+  const wStart = getMonday(offset);
+  const entries = getWeekEntries(offset);
+  const filled = entries.filter(e => e && e.kcalIn);
+  const rows = entries.map((e, i) => {
+    const d = new Date(wStart.getTime() + i * 86400000);
+    const dateStr = DAYS[i] + ' ' + String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+    if (!e || !e.kcalIn) return { date: dateStr, kcalIn: '', kcalOut: '', bilan: '', prot: '', lip: '', gluc: '', fibre: '', sport: '', protPct: '' };
+    const tot = (e.prot||0)*4 + (e.lip||0)*9 + (e.gluc||0)*4;
+    const protPct = tot > 0 ? Math.round((e.prot||0)*4/tot*100) : '';
+    return {
+      date: dateStr,
+      kcalIn: e.kcalIn || '',
+      kcalOut: e.kcalOut || '',
+      bilan: typeof e.bilan !== 'undefined' ? e.bilan : '',
+      prot: e.prot || '',
+      lip: e.lip || '',
+      gluc: e.gluc || '',
+      fibre: e.fibre || '',
+      sport: e.sport || '',
+      protPct: protPct !== '' ? protPct + '%' : ''
+    };
+  });
+  const avgOf = key => {
+    const vals = entries.filter(e => e && e.kcalIn && e[key]);
+    return vals.length ? Math.round(vals.reduce((s,e) => s+(e[key]||0),0)/vals.length) : '';
+  };
+  const totalBilan = filled.reduce((s,e) => s+(e.bilan||0), 0);
+  const avgProt = avgOf('prot'), avgLip = avgOf('lip'), avgGluc = avgOf('gluc'), avgFibre = avgOf('fibre');
+  const tot = avgProt*4 + avgLip*9 + avgGluc*4;
+  const avgProtPct = tot > 0 ? Math.round(avgProt*4/tot*100) + '%' : '';
+  return { rows, totalBilan, avgProt, avgLip, avgGluc, avgFibre, avgProtPct, weekLabel: fmtWeek(offset) };
+}
+
+function exportWeekExcel() {
+  const { rows, totalBilan, avgProt, avgLip, avgGluc, avgFibre, avgProtPct, weekLabel } = getWeekExportData(currentWeekOffset);
+  const wb = XLSX.utils.book_new();
+  const headers = ['Jour', 'Consomme (kcal)', 'Depense (kcal)', 'Bilan (kcal)', 'Proteines (g)', 'Lipides (g)', 'Glucides (g)', 'Fibres (g)', 'Sport (kcal)', '% Proteines'];
+  const wsData = [
+    ['Wellness Tracker - Semaine ' + weekLabel],
+    [],
+    headers,
+    ...rows.map(r => [r.date, r.kcalIn, r.kcalOut, r.bilan, r.prot, r.lip, r.gluc, r.fibre, r.sport, r.protPct])
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  ws['!cols'] = [22,18,18,14,16,14,14,12,14,14].map(w => ({ wch: w }));
+  ws['!merges'] = [{ s:{r:0,c:0}, e:{r:0,c:9} }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Detail journalier');
+  const ws2Data = [
+    ['Recapitulatif - Semaine ' + weekLabel],
+    [],
+    ['Indicateur','Valeur'],
+    ['Bilan calorique total (kcal)', totalBilan],
+    ['Proteines moy./jour (g)', avgProt],
+    ['Lipides moy./jour (g)', avgLip],
+    ['Glucides moy./jour (g)', avgGluc],
+    ['Fibres moy./jour (g)', avgFibre],
+    ['% Proteines moy. (kcal)', avgProtPct],
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(ws2Data);
+  ws2['!cols'] = [{ wch:30 },{ wch:16 }];
+  ws2['!merges'] = [{ s:{r:0,c:0}, e:{r:0,c:1} }];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Recapitulatif');
+  XLSX.writeFile(wb, 'wellness_tracker_' + new Date().toISOString().slice(0,10) + '.xlsx');
+  showToast('Export Excel telecharge');
+}
+
+function exportWeekPDF() {
+  const { rows, totalBilan, avgProt, avgLip, avgGluc, avgFibre, avgProtPct, weekLabel } = getWeekExportData(currentWeekOffset);
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageW = 297, pageH = 210, margin = 14, contentW = pageW - margin*2;
+  const cBlue = [55,138,221], cGreen = [99,153,34], cRed = [226,75,74];
+  const cText = [26,26,24], cMuted = [107,106,101], cBorder = [220,218,212], cHeaderBg = [241,239,232];
+
+  // Header bar
+  doc.setFillColor(...cBlue);
+  doc.rect(0, 0, pageW, 16, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(255,255,255);
+  doc.text('Wellness Tracker', margin, 10.5);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  doc.text('Semaine ' + weekLabel, margin+52, 10.5);
+  doc.text('Genere le ' + new Date().toLocaleDateString('fr-FR'), pageW-margin, 10.5, {align:'right'});
+
+  // KPIs
+  const kpis = [
+    { label:'Bilan calorique', val:(totalBilan>0?'+':'')+totalBilan+' kcal', color: totalBilan>100?cRed:totalBilan<-100?cBlue:cGreen },
+    { label:'Proteines moy./jour', val: avgProt?avgProt+' g':'--' },
+    { label:'% Proteines moy.', val: avgProtPct||'--' },
+    { label:'Fibres moy./jour', val: avgFibre?avgFibre+' g':'--' },
+  ];
+  const kpiW = contentW/kpis.length, ky = 22;
+  kpis.forEach((k,i) => {
+    const kx = margin + i*kpiW;
+    doc.setFillColor(...cHeaderBg);
+    doc.roundedRect(kx, ky, kpiW-3, 18, 2, 2, 'F');
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...cMuted);
+    doc.text(k.label, kx+(kpiW-3)/2, ky+6, {align:'center'});
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...(k.color||cText));
+    doc.text(String(k.val), kx+(kpiW-3)/2, ky+13.5, {align:'center'});
+  });
+
+  // Table headers
+  const tH = ['Jour','Consomme','Depense','Bilan','Proteines','Lipides','Glucides','Fibres','% Prot.'];
+  const colW = [38,25,25,22,22,20,20,18,20];
+  const colX = []; let cx = margin;
+  colW.forEach(w => { colX.push(cx); cx+=w; });
+  let ty = ky+24; const rowH = 8;
+
+  doc.setFillColor(...cHeaderBg);
+  doc.rect(margin, ty, contentW, rowH, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(...cMuted);
+  tH.forEach((h,i) => doc.text(h, colX[i]+2, ty+5.5));
+  ty += rowH;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  rows.forEach((r,idx) => {
+    if (idx%2===0) { doc.setFillColor(250,249,247); doc.rect(margin, ty, contentW, rowH, 'F'); }
+    const cells = [r.date, r.kcalIn?r.kcalIn+' kcal':'--', r.kcalOut?r.kcalOut+' kcal':'--', r.bilan!==''?(r.bilan>0?'+':'')+r.bilan:'--', r.prot?r.prot+'g':'--', r.lip?r.lip+'g':'--', r.gluc?r.gluc+'g':'--', r.fibre?r.fibre+'g':'--', r.protPct||'--'];
+    cells.forEach((cell,i) => {
+      if (i===3 && r.bilan!=='') doc.setTextColor(...(r.bilan>100?cRed:r.bilan<-100?cBlue:cGreen));
+      else doc.setTextColor(...cText);
+      doc.text(String(cell), colX[i]+2, ty+5.5);
+    });
+    doc.setDrawColor(...cBorder); doc.setLineWidth(0.2);
+    doc.line(margin, ty+rowH, margin+contentW, ty+rowH);
+    ty += rowH;
+  });
+
+  // Footer
+  doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(...cMuted);
+  doc.text('Wellness Tracker - Donnees Yazio & Garmin', margin, pageH-6);
+  doc.text('Page 1', pageW-margin, pageH-6, {align:'right'});
+  doc.save('wellness_tracker_' + new Date().toISOString().slice(0,10) + '.pdf');
+  showToast('Export PDF telecharge');
+}
+
+renderSaisie();
+renderWeekLabel('week-label-semaine');
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
